@@ -9,13 +9,17 @@ mode con: cols=100 lines=34
 chcp 65001 >nul
 
 :: --- ADMIN PRIVILEGES CHECK ---
-net session >nul 2>&1
-if %errorLevel% neq 0 (
+:: fltmc is used instead of "net session" because net session fails when the
+:: Server service is stopped, which would cause an endless elevation loop.
+fltmc >nul 2>&1
+if errorlevel 1 (
     echo ========================================================================
     echo            ERROR: ADMINISTRATOR PRIVILEGES REQUIRED
     echo ========================================================================
     echo [!] Requesting Run as Administrator...
-    powershell -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+    powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+    echo [!] If you cancelled the UAC prompt, close this window and run again as Administrator.
+    timeout /t 3 >nul
     exit /b
 )
 
@@ -173,7 +177,7 @@ echo ===========================================================================
 echo.
 echo   1] Launch CrystalDiskInfo       (Check Drive Health/Smart - Auto Extract)
 echo   2] Launch CrystalDiskMark       (Drive Speed Benchmark - Fixed v9.0.3 Auto Extract)
-echo   3] Launch Hard Disk Sentinel    (Deep Drive Life Diagnostics - Deep RAR Extract Fixed)
+echo   3] Launch Hard Disk Sentinel    (Deep Drive Life Diagnostics - Installer)
 echo   4] Run Windows RAM Test         (Native Windows Memory Diagnostics)
 echo   5] Create Bootable MemTest86    (Flash MemTest86 Utility - Auto Extract)
 echo                       ======================   ======================
@@ -221,6 +225,11 @@ echo   4] Open Webcam and Mic Test    (Launches Web App to Test Inputs Online)
 echo   5] Open Audio and Speaker Test (Launches Frequency Generator App Online)
 echo   6] Open Peripherals Tester     (Launches Web App to Test Keyboard and Mouse Online)
 echo   7] Launch HWMonitor            (Hardware Temperature and Power Monitor - Auto Extract)
+echo   8] Open Speedtest             (Measure Download, Upload and Latency)
+echo   9] Open Live Ping Monitor     (Continuous Ping and Packet-Loss Monitor)
+echo  10] Launch Advanced IP Scanner (LAN Device and Port Scanner - Installer)
+echo  11] Launch PuTTY              (SSH, Telnet and Serial Console Client)
+echo  12] Launch TFTPD64            (Portable TFTP/DHCP/DNS/Syslog Server - Auto Extract)
 echo                       ======================   ======================
 echo                                      0] Return to Main Menu
 echo                       ======================   ======================
@@ -251,6 +260,21 @@ if "%net_choice%"=="6" goto NET_PERIPH_MENU
 if "%net_choice%"=="7" call :RunHWMonitor
 if "%net_choice%"=="7" goto NET_PERIPH_MENU
 
+if "%net_choice%"=="8" start "" "https://www.speedtest.net"
+if "%net_choice%"=="8" goto NET_PERIPH_MENU
+
+if "%net_choice%"=="9" start "" "https://ping.canbeuseful.com/en"
+if "%net_choice%"=="9" goto NET_PERIPH_MENU
+
+if "%net_choice%"=="10" call :RunIPScanner
+if "%net_choice%"=="10" goto NET_PERIPH_MENU
+
+if "%net_choice%"=="11" call :RunPuTTY
+if "%net_choice%"=="11" goto NET_PERIPH_MENU
+
+if "%net_choice%"=="12" call :RunTFTPD
+if "%net_choice%"=="12" goto NET_PERIPH_MENU
+
 if "%net_choice%"=="0" goto MAIN_MENU
 
 goto NET_PERIPH_MENU
@@ -258,6 +282,21 @@ goto NET_PERIPH_MENU
 :: =====================================================================
 :: --- SUBROUTINES: SAFE EXECUTION ENGINE ---
 :: =====================================================================
+
+:ExtractZip
+:: %1 = archive file, %2 = destination folder
+:: tar.exe ships with Windows 10/11, is much faster than Expand-Archive and
+:: is not affected by the PowerShell 7 Expand-Archive -Force bug.
+if not exist "%~2" mkdir "%~2"
+if exist "%SystemRoot%\System32\tar.exe" (
+    "%SystemRoot%\System32\tar.exe" -xf "%~1" -C "%~2"
+    if not errorlevel 1 exit /b 0
+)
+if exist "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" (
+    "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Expand-Archive -LiteralPath '%~1' -DestinationPath '%~2' -Force"
+    if not errorlevel 1 exit /b 0
+)
+exit /b 1
 
 :RunCPUZ
 cls
@@ -277,8 +316,7 @@ if exist "Extracted_CPUZ\cpuz_x32.exe" goto Launch32
 if exist "Extracted_CPUZ\cpuz.exe" goto LaunchGeneric
 
 echo [!] Extracting package components via PowerShell (Please wait)...
-if not exist "Extracted_CPUZ" mkdir "Extracted_CPUZ"
-powershell -Command "Expand-Archive -Path 'cpu-z_2.20.1-en.zip' -DestinationPath 'Extracted_CPUZ' -Force"
+call :ExtractZip "cpu-z_2.20.1-en.zip" "Extracted_CPUZ"
 
 :Launch64
 if "%PROCESSOR_ARCHITECTURE%"=="AMD64" (
@@ -341,7 +379,7 @@ exit /b
 :RunUDPixel
 cls
 echo [!] Checking .NET Framework status...
-dism /online /get-featureinfo /featurename:NetFx3 | findstr /i "Enabled" >nul 2>&1
+powershell -NoProfile -Command "try { exit [int]((Get-WindowsOptionalFeature -Online -FeatureName NetFx3 -ErrorAction Stop).State -ne 'Enabled') } catch { exit 1 }"
 if %errorlevel% equ 0 (
     goto :StartExtraction
 ) else (
@@ -361,49 +399,34 @@ if %errorlevel% equ 0 (
 :StartExtraction
 echo [!] Preparing UDPixel22...
 
-:: تأمين مسار الانتقال لوجود علامة &
 cd /d "%~dp0\Display & Monitor\UDPixel22" 2>nul
 
-:: الفحص الذكي: لو البرنامج مفكوك وموجود مسبقاً، بيدخل الفولدر بتاعه ويشغله فوراً عشان نمنع الـ System Error
 if exist "Extracted_UDPixel\UDPixel.exe" (
-    cd "Extracted_UDPixel"
-    start "" "UDPixel.exe"
+    start "" "Extracted_UDPixel\UDPixel.exe"
     cd /d "%~dp0"
     exit /b
 )
 
-set "ud_found="
-for %%f in (*UDPixel*.zip *udpixel*.zip) do (
-    set "ud_found=1"
-    if not exist "Extracted_UDPixel" mkdir "Extracted_UDPixel"
-    powershell -Command "Expand-Archive -Path '%%f' -DestinationPath 'Extracted_UDPixel' -Force"
-    if exist "Extracted_UDPixel\UDPixel.exe" (
-        cd "Extracted_UDPixel"
-        start "" "UDPixel.exe"
-        :: اللمسة السحرية: إعادة مسار الـ Batch للمجلد الرئيسي قبل الخروج للحفاظ على استقرار بقية القوائم
-        cd /d "%~dp0"
-        exit /b
-    )
-    
-    :: دعم إضافي في حال كان الملف التنفيذي باسم مختلف داخل الفولدر المجلد
-    if exist "Extracted_UDPixel" (
-        cd "Extracted_UDPixel"
-        for %%e in (*.exe) do (
-            start "" "%%e"
-            cd /d "%~dp0"
-            exit /b
-        )
-    )
-    echo Error: UDPixel.exe could not be targeted in 'Extracted_UDPixel\'!
+set "ud_zip="
+for %%f in (*UDPixel*.zip) do if not defined ud_zip set "ud_zip=%%f"
+
+if not defined ud_zip (
+    echo [X] Error: UDPixel ZIP archive not found in 'Display ^& Monitor\UDPixel22\'!
+    pause
+    cd /d "%~dp0"
+    exit /b
+)
+
+echo [!] Extracting UDPixel22 via PowerShell (Please wait)...
+call :ExtractZip "%ud_zip%" "Extracted_UDPixel"
+
+if exist "Extracted_UDPixel\UDPixel.exe" (
+    start "" "Extracted_UDPixel\UDPixel.exe"
+) else (
+    echo [X] Error: UDPixel.exe could not be found inside 'Extracted_UDPixel\'!
     pause
 )
 
-if not defined ud_found (
-    echo Error: UDPixel ZIP archive not found!
-    pause
-)
-
-:: للأمان لو فشل كل شيء، يرجع للمسار الرئيسي
 cd /d "%~dp0"
 exit /b
 
@@ -438,23 +461,27 @@ if exist "Extracted_AIDA\aida64.exe" (
     exit /b
 )
 
-if exist "*aida*.zip" (
-    echo [!] Extracting AIDA64 components via PowerShell (Please wait)...
-    if not exist "Extracted_AIDA" mkdir "Extracted_AIDA"
-    powershell -Command "Expand-Archive -Path '*aida*.zip' -DestinationPath 'Extracted_AIDA' -Force"
-    
-    if exist "Extracted_AIDA\aida64.exe" (
-        start "" "Extracted_AIDA\aida64.exe"
-        cd /d "%~dp0"
-        exit /b
-    ) else (
-        echo [X] Error: aida64.exe not found inside the extracted folder!
-        pause
-    )
+:: "if exist" does not expand wildcards, so the archive name is resolved first.
+set "aida_zip="
+for %%f in (*aida*.zip) do if not defined aida_zip set "aida_zip=%%f"
+
+if not defined aida_zip (
+    echo [X] Error: AIDA64 ZIP archive not found in 'CPU ^& GPU\AIDA64\'!
+    pause
+    cd /d "%~dp0"
+    exit /b
+)
+
+echo [!] Extracting AIDA64 components via PowerShell (Please wait)...
+call :ExtractZip "%aida_zip%" "Extracted_AIDA"
+
+if exist "Extracted_AIDA\aida64.exe" (
+    start "" "Extracted_AIDA\aida64.exe"
 ) else (
-    echo [X] Error: AIDA64 ZIP archive not found!
+    echo [X] Error: aida64.exe not found inside the extracted folder!
     pause
 )
+
 cd /d "%~dp0"
 exit /b
 
@@ -471,23 +498,26 @@ if exist "Extracted_Cinebench\CINEBENCH R23\Cinebench.exe" (
     exit /b
 )
 
-set "cine_found="
-for %%f in (*CINEBENCH*.zip *cinebench*.zip) do (
-    set "cine_found=1"
-    if not exist "Extracted_Cinebench" mkdir "Extracted_Cinebench"
-    powershell -Command "Expand-Archive -Path '%%f' -DestinationPath 'Extracted_Cinebench' -Force"
-    if exist "Extracted_Cinebench\CINEBENCH R23\Cinebench.exe" (
-        cd "Extracted_Cinebench\CINEBENCH R23"
-        start "" "Cinebench.exe"
-        cd /d "%~dp0"
-        exit /b
-    )
-    echo Error: Cinebench.exe could not be targeted in 'Extracted_Cinebench\CINEBENCH R23\'!
+set "cine_zip="
+for %%f in (*CINEBENCH*.zip) do if not defined cine_zip set "cine_zip=%%f"
+
+if not defined cine_zip (
+    echo [X] Error: Cinebench ZIP archive not found in 'CPU ^& GPU\Cinebench\'!
     pause
+    cd /d "%~dp0"
+    exit /b
 )
 
-if not defined cine_found (
-    echo Error: Cinebench ZIP archive not found!
+echo [!] Extracting Cinebench R23 via PowerShell (the archive is large, please wait)...
+call :ExtractZip "%cine_zip%" "Extracted_Cinebench"
+
+if exist "Extracted_Cinebench\CINEBENCH R23\Cinebench.exe" (
+    cd "Extracted_Cinebench\CINEBENCH R23"
+    start "" "Cinebench.exe"
+    cd /d "%~dp0"
+    exit /b
+) else (
+    echo [X] Error: Cinebench.exe could not be found inside 'Extracted_Cinebench\CINEBENCH R23\'!
     pause
 )
 
@@ -535,8 +565,7 @@ if exist "Extracted_FurMark64\FurMark_win64\FurMark_GUI.exe" (
 
 if exist "FurMark_2.10.2_win64.zip" (
     echo [!] Extracting FurMark 64-Bit via PowerShell...
-    if not exist "Extracted_FurMark64" mkdir "Extracted_FurMark64"
-    powershell -Command "Expand-Archive -Path 'FurMark_2.10.2_win64.zip' -DestinationPath 'Extracted_FurMark64' -Force"
+    call :ExtractZip "FurMark_2.10.2_win64.zip" "Extracted_FurMark64"
     
     if exist "Extracted_FurMark64\FurMark_win64\FurMark_GUI.exe" (
         start "" "Extracted_FurMark64\FurMark_win64\FurMark_GUI.exe"
@@ -566,8 +595,7 @@ if exist "Extracted_FurMark32\FurMark_win32\FurMark_GUI.exe" (
 
 if exist "FurMark_2.10.2_win32.zip" (
     echo [!] Extracting FurMark 32-Bit via PowerShell...
-    if not exist "Extracted_FurMark32" mkdir "Extracted_FurMark32"
-    powershell -Command "Expand-Archive -Path 'FurMark_2.10.2_win32.zip' -DestinationPath 'Extracted_FurMark32' -Force"
+    call :ExtractZip "FurMark_2.10.2_win32.zip" "Extracted_FurMark32"
     
     if exist "Extracted_FurMark32\FurMark_win32\FurMark_GUI.exe" (
         start "" "Extracted_FurMark32\FurMark_win32\FurMark_GUI.exe"
@@ -597,8 +625,7 @@ if exist "Extracted_CDI\DiskInfo64.exe" (
 
 if exist "CrystalDiskInfo9_7_2.zip" (
     echo [!] Extracting components via PowerShell...
-    if not exist "Extracted_CDI" mkdir "Extracted_CDI"
-    powershell -Command "Expand-Archive -Path 'CrystalDiskInfo9_7_2.zip' -DestinationPath 'Extracted_CDI' -Force"
+    call :ExtractZip "CrystalDiskInfo9_7_2.zip" "Extracted_CDI"
     
     if exist "Extracted_CDI\DiskInfo64.exe" (
         start "" "Extracted_CDI\DiskInfo64.exe"
@@ -628,8 +655,7 @@ if exist "Extracted_CDM\DiskMark64.exe" (
 
 if exist "CrystalDiskMark9_0_3.zip" (
     echo [!] Extracting components via PowerShell...
-    if not exist "Extracted_CDM" mkdir "Extracted_CDM"
-    powershell -Command "Expand-Archive -Path 'CrystalDiskMark9_0_3.zip' -DestinationPath 'Extracted_CDM' -Force"
+    call :ExtractZip "CrystalDiskMark9_0_3.zip" "Extracted_CDM"
     
     if exist "Extracted_CDM\DiskMark64.exe" (
         start "" "Extracted_CDM\DiskMark64.exe"
@@ -651,6 +677,11 @@ cls
 echo [!] Preparing Hard Disk Sentinel...
 cd /d "%~dp0\Storage & RAM\HD-Sentinel" 2>nul
 
+if exist "hdsentinel_setup.exe" (
+    start "" "hdsentinel_setup.exe"
+    cd /d "%~dp0"
+    exit /b
+)
 if exist "Extracted_HDS\hdsentinel_setup.exe" (
     start "" "Extracted_HDS\hdsentinel_setup.exe"
     cd /d "%~dp0"
@@ -663,10 +694,9 @@ if exist "Extracted_HDS\hdsentinel_setup\hdsentinel_setup.exe" (
 )
 
 if exist "hdsentinel_setup.zip" (
-    echo [!] Extracting Hard Disk Sentinel via PowerShell...
-    if not exist "Extracted_HDS" mkdir "Extracted_HDS"
-    powershell -Command "Expand-Archive -Path 'hdsentinel_setup.zip' -DestinationPath 'Extracted_HDS' -Force"
-    
+    echo [!] Extracting Hard Disk Sentinel...
+    call :ExtractZip "hdsentinel_setup.zip" "Extracted_HDS"
+
     if exist "Extracted_HDS\hdsentinel_setup.exe" (
         start "" "Extracted_HDS\hdsentinel_setup.exe"
         cd /d "%~dp0"
@@ -677,28 +707,10 @@ if exist "hdsentinel_setup.zip" (
         cd /d "%~dp0"
         exit /b
     )
-    echo [X] Error: hdsentinel_setup.exe could not be targeted inside the package!
+    echo [X] Error: hdsentinel_setup.exe could not be found inside the package!
     pause
 ) else (
-    if exist "hdsentinel_setup.rar" (
-        echo [!] Extracting RAR package via native tar utility...
-        if not exist "Extracted_HDS" mkdir "Extracted_HDS"
-        tar -xf "hdsentinel_setup.rar" -C "Extracted_HDS"
-        
-        if exist "Extracted_HDS\hdsentinel_setup.exe" ( 
-            start "" "Extracted_HDS\hdsentinel_setup.exe" 
-            cd /d "%~dp0"
-            exit /b 
-        )
-        if exist "Extracted_HDS\hdsentinel_setup\hdsentinel_setup.exe" ( 
-            start "" "Extracted_HDS\hdsentinel_setup\hdsentinel_setup.exe" 
-            cd /d "%~dp0"
-            exit /b 
-        )
-        echo [X] Error: Could not find setup executable inside extracted RAR!
-    ) else (
-        echo [X] Error: hdsentinel_setup.zip/.rar not found!
-    )
+    echo [X] Error: hdsentinel_setup.exe not found in 'Storage ^& RAM\HD-Sentinel\'!
     pause
 )
 cd /d "%~dp0"
@@ -720,8 +732,7 @@ if exist "Extracted_MemTest\imageUSB.exe" (
 
 if exist "memtest86-usb.zip" (
     echo [!] Extracting MemTest86 via PowerShell...
-    if not exist "Extracted_MemTest" mkdir "Extracted_MemTest"
-    powershell -Command "Expand-Archive -Path 'memtest86-usb.zip' -DestinationPath 'Extracted_MemTest' -Force"
+    call :ExtractZip "memtest86-usb.zip" "Extracted_MemTest"
     
     if exist "Extracted_MemTest\imageUSB.exe" (
         start "" "Extracted_MemTest\imageUSB.exe"
@@ -751,8 +762,7 @@ if exist "Extracted_WiFi\WirelessNetView.exe" (
 
 if exist "wirelessnetview.zip" (
     echo [!] Extracting WirelessNetView via PowerShell...
-    if not exist "Extracted_WiFi" mkdir "Extracted_WiFi"
-    powershell -Command "Expand-Archive -Path 'wirelessnetview.zip' -DestinationPath 'Extracted_WiFi' -Force"
+    call :ExtractZip "wirelessnetview.zip" "Extracted_WiFi"
     
     if exist "Extracted_WiFi\WirelessNetView.exe" (
         start "" "Extracted_WiFi\WirelessNetView.exe"
@@ -797,24 +807,33 @@ if exist "Extracted_HWMonitor\hwmonitor_x64.exe" (
     exit /b
 )
 
-set "hw_found="
-for %%f in (*hwmonitor*.zip) do (
-    set "hw_found=1"
-    if not exist "Extracted_HWMonitor" mkdir "Extracted_HWMonitor"
-    powershell -Command "Expand-Archive -Path '%%f' -DestinationPath 'Extracted_HWMonitor' -Force"
-    
-    if exist "Extracted_HWMonitor\hwmonitor_x64.exe" (
-        cd "Extracted_HWMonitor"
-        if "%PROCESSOR_ARCHITECTURE%"=="AMD64" ( start "" "hwmonitor_x64.exe" ) else ( start "" "hwmonitor_x32.exe" )
-        cd /d "%~dp0"
-        exit /b
-    )
-    echo Error: HWMonitor executable could not be targeted inside the ZIP!
+set "hw_zip="
+for %%f in (*hwmonitor*.zip) do if not defined hw_zip set "hw_zip=%%f"
+
+if not defined hw_zip (
+    echo [X] Error: HWMonitor ZIP archive not found in 'Battery ^& Power\hwmonitor\'!
     pause
+    cd /d "%~dp0"
+    exit /b
 )
 
-if not defined hw_found (
-    echo Error: HWMonitor ZIP archive not found in 'Battery & Power\hwmonitor\'!
+echo [!] Extracting HWMonitor via PowerShell...
+call :ExtractZip "%hw_zip%" "Extracted_HWMonitor"
+
+set "hw_exe="
+if "%PROCESSOR_ARCHITECTURE%"=="AMD64" (
+    if exist "Extracted_HWMonitor\HWMonitor_x64.exe" set "hw_exe=HWMonitor_x64.exe"
+)
+if not defined hw_exe (
+    if exist "Extracted_HWMonitor\HWMonitor_x32.exe" set "hw_exe=HWMonitor_x32.exe"
+)
+
+if defined hw_exe (
+    cd "Extracted_HWMonitor"
+    start "" "%hw_exe%"
+    cd /d "%~dp0"
+) else (
+    echo [X] Error: HWMonitor executable could not be found inside 'Extracted_HWMonitor\'!
     pause
 )
 
@@ -840,6 +859,72 @@ if exist "%~dp0\Battery & Power\battery_report.html" (
     echo [!] Make sure you are testing on a laptop with a functional battery pack.
 )
 pause
+cd /d "%~dp0"
+exit /b
+
+:RunIPScanner
+cls
+echo [!] Launching Advanced IP Scanner installer...
+cd /d "%~dp0\Network & Wi-Fi Diagnostics\Network" 2>nul
+if exist "Advanced_IP_Scanner_2.5.4594.1.exe" (
+    start "" "Advanced_IP_Scanner_2.5.4594.1.exe"
+    echo.
+    echo [INFO] Finish the installer, then start Advanced IP Scanner from the Start menu.
+) else (
+    echo [X] Error: Advanced_IP_Scanner_2.5.4594.1.exe not found!
+    pause
+)
+cd /d "%~dp0"
+exit /b
+
+:RunPuTTY
+cls
+echo [!] Launching PuTTY...
+cd /d "%~dp0\Network & Wi-Fi Diagnostics\Network" 2>nul
+if exist "putty.exe" (
+    start "" "putty.exe"
+) else (
+    echo [X] Error: putty.exe not found!
+    pause
+)
+cd /d "%~dp0"
+exit /b
+
+:RunTFTPD
+cls
+echo [!] Preparing TFTPD64...
+cd /d "%~dp0\Network & Wi-Fi Diagnostics\Network" 2>nul
+
+if exist "Extracted_TFTPD\tftpd64.exe" (
+    cd "Extracted_TFTPD"
+    start "" "tftpd64.exe"
+    cd /d "%~dp0"
+    exit /b
+)
+
+set "tftp_zip="
+for %%f in (*tftpd*.zip) do if not defined tftp_zip set "tftp_zip=%%f"
+
+if not defined tftp_zip (
+    echo [X] Error: TFTPD64 ZIP archive not found!
+    pause
+    cd /d "%~dp0"
+    exit /b
+)
+
+echo [!] Extracting TFTPD64 via PowerShell...
+call :ExtractZip "%tftp_zip%" "Extracted_TFTPD"
+
+if exist "Extracted_TFTPD\tftpd64.exe" (
+    cd "Extracted_TFTPD"
+    start "" "tftpd64.exe"
+    echo.
+    echo [INFO] Select the service you need - TFTP, DHCP, DNS or Syslog - in the dropdown.
+    cd /d "%~dp0"
+) else (
+    echo [X] Error: tftpd64.exe could not be found inside 'Extracted_TFTPD\'!
+    pause
+)
 cd /d "%~dp0"
 exit /b
 

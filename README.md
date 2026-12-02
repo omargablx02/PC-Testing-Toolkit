@@ -1,6 +1,6 @@
 # 🛠️ PC-Testing-Toolkit
 
-A comprehensive, lightweight, and production-ready diagnostic toolkit designed for hardware enthusiasts, system builders, and second-hand PC/laptop buyers. This toolkit helps validate specifications, bench performance, and detect hidden hardware defects or scams completely offline and online.
+A lightweight diagnostic toolkit for hardware enthusiasts, system builders, and second-hand PC/laptop buyers. It helps validate specifications, benchmark performance, and detect hidden hardware defects or scams. Most tools are portable and run offline; a few checks (Speedtest, webcam/microphone, audio, Live Ping) open a browser page instead.
 
 ---
 
@@ -23,6 +23,7 @@ A comprehensive, lightweight, and production-ready diagnostic toolkit designed f
 * **Diagnostic Tools:** CPU-Z, GPU-Z, CrystalDiskInfo, Hard Disk Sentinel, WirelessNetView.
 * **Stress & Benchmark Tools:** AIDA64 Extreme, FurMark, Cinebench, CrystalDiskMark.
 * **Display & Peripheral Testers:** UDPixel22, Keyboard Test Utility, Web-based All-in-One Controller/Mouse tester.
+* **Network Utilities:** WirelessNetView, Advanced IP Scanner, PuTTY, TFTPD64, Speedtest and Live Ping monitor.
 * **Deep Hardware Testers:** Bootable MemTest86+ Package, Windows Memory Diagnostic.
 
 ## 🛠️ Included Tools & Official Sources
@@ -42,19 +43,21 @@ To ensure safety and the latest updates, here is the list of core tools included
 
 ## 📖 Usage Guide & Menu Structure
 
-To start using the toolkit, simply right-click on **Run-Toolkit.bat** and select **Run as Administrator** (the script is built with a fail-safe automation engine that will automatically request Admin privileges via PowerShell if missed).
+To start using the toolkit, simply right-click on **Run-Toolkit.bat** and select **Run as Administrator** (if you forget, the script requests elevation through PowerShell automatically).
 
-Once launched, you can navigate through the toolkit completely using your keyboard numbers **[0-6]**. Here is the final master menu layout:
+Once launched, navigate the main menu with your keyboard numbers **[0-6]**. Every sub-menu has its own numbered options and **0** to go back. Here is the master menu layout:
 
 | Key | Menu Option | Description |
 | :---: | :--- | :--- |
-| **`1`** | **CPU and GPU Diagnostics Menu** | Quick access to processors and graphics cards identification and health tools. |
-| **`2`** | **System Stress Testing Menu** | Utilities to push your hardware to the limits and test overall system stability. |
-| **`3`** | **Display and Monitor Diagnostics Menu** | Tools to check for dead pixels, screen bleeding, and panel color accuracy. |
-| **`4`** | **Storage and RAM Testing Menu** | Dedicated scanners for benchmarking SSDs/HDDs and testing RAM modules. |
-| **`5`** | **Network and Peripherals Menu** | Tools to check internet, laptop battery status, keyboard, mouse, and hardware inputs. |
-| **`6`** | **Visit Project GitHub** | Instantly opens this official repository page in your default browser for updates. |
-| **`0`** | **Exit** | Safely closes the testing toolkit launcher and restores system paths. |
+| **`1`** | **CPU and GPU Diagnostics Menu** | CPU-Z, GPU-Z and Speccy identification and health tools. |
+| **`2`** | **System Stress Testing Menu** | AIDA64, Cinebench and FurMark (32/64-bit) stability testing. |
+| **`3`** | **Display and Monitor Diagnostics Menu** | UDPixel22, Dead Pixel Buddy, EIZO test and TestUFO. |
+| **`4`** | **Storage and RAM Testing Menu** | CrystalDiskInfo, CrystalDiskMark, Hard Disk Sentinel, Windows memory test and MemTest86. |
+| **`5`** | **Network and Peripherals Menu** | WirelessNetView, battery report, keyboard/webcam/audio/peripheral tests, HWMonitor, Speedtest, Live Ping, Advanced IP Scanner, PuTTY and TFTPD64. |
+| **`6`** | **Visit Project GitHub** | Opens this repository in your default browser. |
+| **`0`** | **Exit** | Closes the launcher window. |
+
+Tools that ship as ZIP archives are extracted into a local `Extracted_*` folder on first launch, then reused on later launches. Those folders and the generated battery report are listed in `.gitignore` so the repository stays clean.
 
 ---
 

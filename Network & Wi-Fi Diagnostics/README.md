@@ -29,6 +29,21 @@ This directory provides tools and guidelines to test internet performance, netwo
      ```
   3. Press Enter and restart the PC to resolve generic Wi-Fi configuration locks.
 
+### 5. Advanced IP Scanner
+* **Local Package:** [Advanced IP Scanner installer](./Network/Advanced_IP_Scanner_2.5.4594.1.exe)
+* **How to Run:** Start it from the launcher (option 10). It is an installer, so complete the setup once, then open the app from the Start menu.
+* **Usage:** Scan the local subnet to list every connected device, its MAC address, and the shares or open ports it exposes. Useful for checking whether an unknown device is on the buyer's network.
+
+### 6. PuTTY
+* **Local Package:** [putty.exe](./Network/putty.exe)
+* **How to Run:** Start it from the launcher (option 11).
+* **Usage:** SSH, Telnet and serial console client for routers, switches and Linux hosts.
+
+### 7. TFTPD64
+* **Local Package:** [tftpd64 portable ZIP](./Network/tftpd64_portable_v4.74.zip)
+* **How to Run:** Start it from the launcher (option 12); the archive is extracted automatically.
+* **Usage:** Portable TFTP, DHCP, DNS and Syslog server. Handy for firmware recovery or for serving boot files to a device on the bench.
+
 ---
 
 ## ⚠️ Important Precautions & Warnings (Crucial for Users)
